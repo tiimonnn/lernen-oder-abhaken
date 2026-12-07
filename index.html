@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lernen oder abhaken?</title>
+<meta name="description" content="Ein Kartenspiel gegen die Illusion des Lernens">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400;1,8..60,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.1/daisyui.css" rel="stylesheet" type="text/css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+<style>
+/* VOICE: ruhig, hell, seriös – Editorial, wie ein gut gesetztes Kartenset auf weißem Tisch
+   IDEA: die gedruckten Karten (70 × 120 mm), die man nach jeder Wahl direkt umdreht
+   PICTURE: die Karte selbst ist das Bild, groß, mit feinem Rahmen in der Kartenfarbe
+   COLOUR+TYPE: Petrol/Grün, Violett, Blau je Kartenart; Space Grotesk, Source Serif 4, JetBrains Mono
+   LAYOUT: Wissenskarten links als feste Leiste (Handy: unten), Bühne rechts */
+
+[data-theme="lernen"]{
+  color-scheme:light;
+  --color-base-100:#ffffff;--color-base-200:#f4f7f6;--color-base-300:#dfe7e4;--color-base-content:#15211f;
+  --color-primary:#0F4C45;--color-primary-content:#ffffff;
+  --color-secondary:#6B4FA0;--color-secondary-content:#ffffff;
+  --color-accent:#1F4E9A;--color-accent-content:#ffffff;
+  --color-neutral:#1E5E4E;--color-neutral-content:#ffffff;
+  --color-info:#1F4E9A;--color-info-content:#ffffff;
+  --color-success:#1E5E4E;--color-success-content:#ffffff;
+  --color-warning:#F2C230;--color-warning-content:#1b1b1b;
+  --color-error:#D33A2C;--color-error-content:#ffffff;
+  --radius-selector:1rem;--radius-field:.7rem;--radius-box:1rem;
+  --size-selector:.25rem;--size-field:.25rem;--border:1px;--depth:0;--noise:0;
+  /* Karten-Tokens */
+  --anl:#0F4C45;--sit:#1E5E4E;--sit-t:#E7EEEC;--sym:#6B4FA0;--sym-t:#EEE9F5;--wis:#1F4E9A;--wis-t:#E6EEF8;
+  --y:#F2C230;--b:#2F6DB5;--r:#D33A2C;--line:#dbe4e1;--muted:#55645f;
+}
+html{background:#fbfcfb !important;scroll-padding-top:80px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fbfcfb !important;color:#15211f;font:16px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sym{display:inline-block;vertical-align:middle;flex:none}
+button{font:inherit}
+:focus-visible{outline:3px solid #1F4E9A;outline-offset:3px}
+[data-focus]:focus{outline:none}
+
+/* Kopf + Grundlayout */
+.top{position:sticky;top:0;z-index:30;background:rgba(251,252,251,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.brand{font-weight:700;font-size:17px;display:flex;align-items:center;gap:10px;color:#0F4C45;letter-spacing:-.01em;white-space:nowrap}
+.brand .dots{display:flex;gap:4px}
+@media (max-width:420px){.rs-l{display:none}.brand{font-size:15px}}
+@media (max-width:360px){.brand .dots{display:none}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding-block:28px 120px}
+.stage{container-type:inline-size}
+@media (min-width:1024px){
+  .layout{grid-template-columns:210px minmax(0,1fr);padding-bottom:56px;align-items:start}
+  body[data-phase="start"] .layout{grid-template-columns:minmax(0,1fr)}
+}
+h1.h1{font-size:clamp(36px,7vw,56px);line-height:1.04;font-weight:700;letter-spacing:-.025em;text-wrap:balance;margin:0;color:#0F4C45}
+h2.h2{font-size:clamp(26px,4.4vw,38px);line-height:1.08;font-weight:700;letter-spacing:-.02em;text-wrap:balance;margin:0;color:#0F4C45}
+.kicker{font:500 13px/1.3 "JetBrains Mono",monospace;color:var(--muted);margin:0}
+.lead{font-size:clamp(18px,2.4vw,22px);line-height:1.35;margin:.5rem 0 0;color:#2b3936}
+.phase-head{display:grid;gap:10px;margin-bottom:22px}
+.phase-head .progress{height:6px}
+.hint{font:400 13px/1.4 "JetBrains Mono",monospace;color:var(--muted);margin:0}
+.btn-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{min-height:44px}
+.btn-big{min-height:54px;padding-inline:26px;font-size:17px;font-weight:600}
+
+/* Spielkarten (70 × 120 mm) */
+.flip{position:relative;width:100%;aspect-ratio:70/120;perspective:2000px;container-type:inline-size}
+.flip-inner{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.flip[role="button"]{cursor:pointer}
+.flip:focus-visible{outline:none}
+.flip:focus-visible .face{outline:3px solid #1F4E9A;outline-offset:4px}
+.pc{--k:var(--sit);--t:var(--sit-t);border-radius:3.2cqw;border:max(1px,.4cqw) solid color-mix(in srgb,var(--k) 55%,#c9d3d0);background:#fff;padding:7.4cqw 7.4cqw 6.6cqw;display:flex;flex-direction:column;gap:3.4cqw;overflow:hidden;color:#16211f;font-size:4.5cqw;line-height:1.4;box-shadow:0 1px 0 rgba(0,0,0,.03),0 14px 34px -16px rgba(15,76,69,.35)}
+.pc.back,.pc.k-sym,.pc.k-wis{background:var(--t)}
+.pc.k-sym{--k:var(--sym);--t:var(--sym-t)}
+.pc.k-wis{--k:var(--wis);--t:var(--wis-t)}
+.pc.k-anl{--k:#ffffff;background:var(--anl);border-color:var(--anl);color:#fff}
+.pc p,.pc ul,.pc ol{margin:0}
+.pc-head{font:600 4.5cqw/1 "Space Grotesk",sans-serif;letter-spacing:.04em;color:var(--k);padding-bottom:3.2cqw;border-bottom:max(1px,.3cqw) solid color-mix(in srgb,var(--k) 70%,transparent);text-transform:uppercase;display:flex;justify-content:space-between;gap:2cqw}
+.k-anl .pc-head{border-color:rgba(255,255,255,.6)}
+.sub{font:600 4.5cqw/1.1 "Space Grotesk",sans-serif;letter-spacing:.04em;color:var(--k);text-transform:uppercase}
+.txt{font-size:4.6cqw;line-height:1.42}
+.serif-t{font-family:"Source Serif 4",Georgia,serif;font-size:4.6cqw;line-height:1.45;color:#3c4744}
+/* Situation vorne */
+.sit-q{font:700 6.8cqw/1.16 "Space Grotesk",sans-serif;text-wrap:balance;letter-spacing:-.01em}
+.sit-ctx{font-family:"Source Serif 4",Georgia,serif;font-size:4.5cqw;line-height:1.42;color:#4a5552}
+.ans-l{list-style:none;padding:0;display:grid;gap:1.6cqw;margin-top:.6cqw!important}
+.ans{display:grid;grid-template-columns:5.4cqw minmax(0,1fr);gap:2.6cqw;align-items:start;text-align:left;background:none;border:max(1px,.3cqw) solid transparent;border-radius:2.4cqw;padding:1.6cqw 2cqw;margin-inline:-2cqw;width:calc(100% + 4cqw);font-size:4.35cqw;line-height:1.36;color:#16211f}
+.ans b{font-weight:700;font-size:4.5cqw}
+button.ans{cursor:pointer;border-color:#d9e2df;background:#fff;transition:border-color .15s,background-color .15s}
+button.ans:hover{border-color:var(--sit);background:#f6faf8}
+button.ans[aria-pressed="true"]{border-color:var(--sit);background:var(--sit-t)}
+button.ans[aria-pressed="true"] b{color:var(--sit)}
+/* Situation hinten */
+.reso{display:flex;justify-content:space-between;align-items:center;padding:4cqw 0 5cqw;border-bottom:max(1px,.3cqw) solid color-mix(in srgb,var(--k) 30%,transparent)}
+.rp{display:inline-flex;align-items:center;gap:2.4cqw;padding:1.6cqw 2.4cqw;border-radius:999px;border:max(1px,.35cqw) solid transparent;font:700 6cqw/1 "Space Grotesk",sans-serif}
+.rp .sym{width:9cqw;height:9cqw}
+.rp.me{background:#fff;border-color:var(--k);box-shadow:0 0 0 .8cqw color-mix(in srgb,var(--k) 16%,transparent)}
+.prompt{background:#fff;border:max(1px,.3cqw) solid color-mix(in srgb,var(--k) 35%,transparent);border-radius:2.4cqw;padding:3.4cqw 3.6cqw;display:grid;gap:2.4cqw}
+.pc.back.k-sit .prompt{border-color:transparent}
+.prompt p{font:italic 400 4.7cqw/1.38 "Source Serif 4",Georgia,serif}
+.copy{justify-self:end;display:inline-flex;align-items:center;gap:1.2cqw;font:500 3.2cqw/1 "JetBrains Mono",monospace;color:var(--k);border:max(1px,.25cqw) solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:999px;padding:1.6cqw 2.6cqw;background:#fff;cursor:pointer}
+.copy:hover{background:var(--t)}
+.copy svg{width:3.4cqw;height:3.4cqw}
+.copy.ok{background:var(--k);color:#fff;border-color:var(--k)}
+.ref{font:600 4.6cqw/1.25 "Space Grotesk",sans-serif;color:var(--k);text-align:left;margin-top:auto;cursor:pointer;background:none;border:0;padding:1cqw 0;text-decoration:underline dotted;text-underline-offset:.25em;text-decoration-thickness:max(1px,.25cqw)}
+.ref:hover{text-decoration-style:solid}
+.mini .copy{display:none}
+.mini .ref{pointer-events:none}
+/* Symbolkarte */
+.sym-big{width:30cqw;height:30cqw;margin:3cqw 0 1cqw;display:block}
+.sym-name{font:700 7.6cqw/1.1 "Space Grotesk",sans-serif;color:#16211f;letter-spacing:-.015em}
+.hlist{list-style:none;padding:0;display:grid;gap:2.6cqw;font-size:4.6cqw;line-height:1.4}
+.hlist li{display:grid;grid-template-columns:3cqw 1fr;gap:2.2cqw}
+.hlist li::before{content:"";width:1.6cqw;height:1.6cqw;border-radius:50%;background:#16211f;margin-top:2.6cqw}
+/* Wissenskarte */
+.w-title{font:700 7.2cqw/1.12 "Space Grotesk",sans-serif;color:#16211f;letter-spacing:-.015em;text-wrap:balance}
+.src{margin-top:auto!important;font:400 3.7cqw/1.35 "Space Grotesk",sans-serif;color:#555f5c}
+.helps{margin-top:auto!important;font:600 4.5cqw/1.35 "Space Grotesk",sans-serif;color:var(--k)}
+/* Anleitung */
+.anl-title{font:700 8.6cqw/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+.steps-l{list-style:none;padding:0;display:grid;gap:3cqw;font-size:4.7cqw;line-height:1.36;counter-reset:s}
+.steps-l li{display:grid;grid-template-columns:4.6cqw 1fr;gap:1.6cqw;counter-increment:s}
+.steps-l li::before{content:counter(s) ".";font-variant-numeric:tabular-nums}
+.anl-foot{margin-top:auto!important;font:italic 4.9cqw/1.35 "Source Serif 4",serif}
+.anl-back{justify-content:space-between}
+.anl-back .t{margin-top:auto!important;font:700 14.6cqw/1.02 "Space Grotesk",sans-serif;letter-spacing:-.03em}
+.anl-back .s{margin-top:auto!important;font:500 4.8cqw/1.3 "Space Grotesk",sans-serif}
+
+/* Start */
+.intro{display:grid;gap:28px;justify-items:start}
+.intro-card{width:min(100%,360px)}
+.info{font:400 13px/1.5 "JetBrains Mono",monospace;color:var(--muted);margin:.9rem 0 0}
+@container (min-width:720px){
+  .intro{grid-template-columns:minmax(0,1fr) minmax(0,360px);align-items:center;column-gap:48px}
+  .intro>div:first-child{grid-column:1;grid-row:1;align-self:end}
+  .intro-card{grid-column:2;grid-row:1 / span 2}
+  .intro>.btn-row{grid-column:1;grid-row:2;align-self:start}
+}
+/* Phase 1 */
+.play-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.play{display:grid;gap:14px;justify-items:center}
+.play-card{width:min(100%,420px)}
+@container (min-width:760px){
+  .play{grid-template-columns:minmax(0,420px) minmax(0,1fr);justify-items:start;align-items:start;gap:32px}
+  .play-side{padding-top:8px}
+}
+.play-side{display:grid;gap:12px;justify-items:start}
+/* Phase 2 */
+.tally{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 20px;margin-bottom:22px;width:fit-content;max-width:100%}
+.ti{display:inline-flex;align-items:center;gap:10px;font:600 24px/1 "JetBrains Mono",monospace;color:#15211f}
+.ti .sym{width:28px;height:28px}
+.ti .cnt{min-width:2.4ch;display:inline-block}
+.ti.bump .cnt{animation:bump .35s ease}
+@keyframes bump{0%{transform:scale(1.5);color:#0F4C45}100%{transform:scale(1)}}
+.grid10{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@container (min-width:520px){.grid10{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:700px){.grid10{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:860px){.grid10{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}}
+.grid10 .cell{display:grid;gap:6px}
+.grid10 .cap{font:500 12px/1 "JetBrains Mono",monospace;color:var(--muted);text-align:center}
+.flyer{position:fixed;left:0;top:0;width:28px;height:28px;z-index:80;pointer-events:none}
+.flyer .sym{width:100%;height:100%;display:block}
+/* Phase 3 */
+.tie{display:flex;gap:10px;align-items:center;background:#fff7dc;border:1px solid #ecd47c;color:#4a3a00;border-radius:12px;padding:12px 16px;font-weight:500;margin-bottom:18px}
+.habit{display:flex;flex-wrap:wrap;gap:28px;justify-content:flex-start}
+.habit-item{width:min(100%,330px);display:grid;gap:10px;justify-items:center}
+/* Phase 4 */
+.review{display:grid;gap:18px;grid-template-areas:"info" "card" "nav"}
+.review-card{grid-area:card;width:min(100%,400px);margin-inline:auto;display:grid;gap:10px;justify-items:center}
+.review-info{grid-area:info;display:grid;gap:14px;align-content:start}
+.review-nav{grid-area:nav}
+@container (min-width:720px){
+  .review{grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"card info" "card nav";align-items:start;column-gap:36px}
+  .review-card{margin:0}
+}
+.review-info .situ{font-size:clamp(20px,2.6vw,26px);line-height:1.25;font-weight:600;margin:0;text-wrap:balance}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;font-size:15px;width:fit-content}
+.chip b{font-family:"JetBrains Mono",monospace}
+.chip .sym{width:18px;height:18px}
+.flipbtn{font:500 13px/1 "JetBrains Mono",monospace;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-height:40px;display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.flipbtn:hover{color:#15211f;border-color:#9fb1ab}
+.flipbtn svg{width:15px;height:15px}
+/* Phase 5 */
+.end{display:grid;gap:28px}
+@container (min-width:760px){.end{grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:start;gap:40px}}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:18px;align-content:start}
+.panel .tally{margin:0;border:0;padding:0}
+.habit-names{display:flex;flex-wrap:wrap;gap:10px}
+.end-art{width:min(100%,300px);margin-inline:auto}
+
+/* Wissensleiste */
+#wrail{z-index:40}
+.wr-box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.wr-title{font:600 13px/1 "JetBrains Mono",monospace;color:var(--wis);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.wr-title svg{width:16px;height:16px}
+.wr-list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.wr-btn{display:grid;gap:4px;width:100%;text-align:left;background:var(--wis-t);border:1px solid color-mix(in srgb,var(--wis) 30%,transparent);border-radius:12px;padding:10px 12px;cursor:pointer;color:#16211f;transition:border-color .15s,transform .15s}
+.wr-btn:hover{border-color:var(--wis);transform:translateX(2px)}
+.wr-btn .l{font:600 11px/1 "Space Grotesk",sans-serif;letter-spacing:.05em;color:var(--wis)}
+.wr-btn .n{font-weight:600;font-size:14px;line-height:1.25}
+.wr-btn .k{display:none}
+.wr-btn.due{border-color:var(--wis);box-shadow:0 0 0 3px color-mix(in srgb,var(--wis) 25%,transparent);animation:due 1.6s ease-in-out 3}
+@keyframes due{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--wis) 12%,transparent)}}
+body[data-phase="start"] #wrail{display:none}
+@media (min-width:1024px){#wrail{position:sticky;top:84px}}
+@media (max-width:1023px){
+  #wrail{position:fixed;left:0;right:0;bottom:0}
+  .wr-box{border-radius:18px 18px 0 0;border-bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px -14px rgba(15,76,69,.35);display:flex;align-items:center;gap:10px}
+  .wr-title{margin:0;flex:none}
+  .wr-title span{display:none}
+  .wr-list{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none;padding:3px}
+  .wr-list li{flex:none}
+  .wr-btn{display:flex;align-items:center;gap:6px;padding:10px 12px;min-height:44px;white-space:nowrap}
+  .wr-btn .n{display:none}
+  .wr-btn .k{display:inline;font-weight:600;font-size:14px}
+  .wr-btn:hover{transform:none}
+}
+
+/* Modal, Toast, Footer */
+.modal-box.cardbox{max-width:min(420px,94vw);padding:22px 22px 16px;background:#fbfcfb}
+.modal-card{width:min(100%,340px);margin-inline:auto;display:grid;gap:10px;justify-items:center}
+#toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);z-index:90;pointer-events:none}
+#toast .alert{pointer-events:auto;font-size:15px}
+footer{border-top:1px solid var(--line);padding-block:28px 40px;color:var(--muted);font-size:14px}
+footer .sources{font:400 12px/1.7 "JetBrains Mono",monospace;margin:8px 0 0}
+@media (max-width:1023px){footer{padding-bottom:100px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-theme="lernen" data-phase="start">
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="dots" aria-hidden="true">
+      <svg class="sym" width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="#F2C230" stroke="#1d1d1d" stroke-width="1.2"/></svg>
+      <svg class="sym" width="14" height="14" viewBox="0 0 24 24"><path d="M12 2.8 21.8 20.6H2.2z" fill="#2F6DB5" stroke="#1d1d1d" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      <svg class="sym" width="14" height="14" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="#D33A2C" stroke="#1d1d1d" stroke-width="1.2"/></svg>
+    </span>Lernen oder abhaken?</div>
+    <button type="button" class="btn btn-ghost btn-sm" data-act="restart" aria-label="Neu starten – setzt alles zurück"><i data-lucide="rotate-ccw"></i><span class="rs-l">Neu starten</span></button>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav id="wrail" aria-label="Wissenskarten">
+    <div class="wr-box">
+      <p class="wr-title"><i data-lucide="book-open"></i><span>Wissenskarten</span></p>
+      <ul class="wr-list" id="wrList"></ul>
+    </div>
+  </nav>
+  <main id="stage" class="stage" aria-live="polite"><p class="kicker">Lädt …</p></main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">Konzept · Lernen trotz und mit KI · HdM Stuttgart</p>
+    <p class="sources" id="sources"></p>
+  </div>
+</footer>
+
+<dialog id="dlg" class="modal">
+  <div class="modal-box cardbox">
+    <div id="dlgBody"></div>
+    <div class="modal-action" style="margin-top:14px"><form method="dialog"><button class="btn">Schließen</button></form></div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Schließen">Schließen</button></form>
+</dialog>
+
+<dialog id="confirmDlg" class="modal">
+  <div class="modal-box">
+    <h3 style="margin:0 0 8px;font-size:20px;font-weight:700">Neu starten?</h3>
+    <p style="margin:0;color:var(--muted)">Alle Antworten werden zurückgesetzt.</p>
+    <div class="modal-action">
+      <form method="dialog"><button class="btn btn-ghost">Abbrechen</button></form>
+      <button type="button" class="btn btn-primary" data-act="restart-yes">Neu starten</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Abbrechen">Abbrechen</button></form>
+</dialog>
+
+<div id="toast" class="toast toast-top toast-center" aria-live="assertive"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.80.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+/* ================== Karteninhalte (wörtlich aus „Onepager KI-Kartenspiel“, Stand 01.12.2026) ================== */
+const DATA = {
+  "titel": "Lernen oder abhaken?",
+  "untertitel": "Ein Kartenspiel gegen die Illusion des Lernens",
+  "info": "19 Karten + Spielzettel · ca. 20 Minuten · allein oder in Kleingruppen · alle Studiengänge",
+  "anleitung": {
+    "vorne": {
+      "titel": "Lernen oder abhaken?",
+      "label": "SO GEHT'S",
+      "schritte": [
+        "Lies die Situation und wähle, was du <em>wirklich</em> machst.",
+        "Kreuze A, B oder C auf dem Spielzettel an.",
+        "Dreh die Karte um, mach einen Strich beim Symbol und lies, wie es besser geht.",
+        "Nach jeder 2. Situation: Wissenskarte.",
+        "Am Ende: Dein häufigstes Symbol ist deine Angewohnheit."
+      ],
+      "fuss": "Es gibt keine gute Antwort. Sei ehrlich."
+    },
+    "hinten": { "titel": "Lernen oder abhaken?", "text": "KI im Studium bewusst nutzen" }
+  },
+  "symbole": {
+    "circle":   { "farbe": "Gelber Kreis",   "name": "Die Abkürzung",
+      "vorne": "Die KI erledigt die Denkarbeit. Du hast ein Ergebnis, aber du kannst es nicht selbst. Gelernt wird beim eigenen Denken, und genau das fällt weg.",
+      "hilft": ["Erst 10 Minuten allein versuchen.", "Hinweise holen statt Lösungen.", "Zusammenfassungen selbst schreiben, die KI prüft nur."],
+      "prompt": "Gib mir keine Lösung, nur einen Hinweis für den nächsten Schritt." },
+    "triangle": { "farbe": "Blaues Dreieck", "name": "Die Verstehens-Illusion",
+      "vorne": "Du lässt dir viel erklären, bis alles logisch klingt. Aber folgen können ist nicht dasselbe wie selbst können. Gute Erklärungen fühlen sich leicht an, und das täuscht.",
+      "hilft": ["Chat schließen, in eigenen Worten erklären.", "Eine neue Aufgabe ohne Hilfe lösen.", "Abfragen lassen statt erklären lassen."],
+      "prompt": "Stell mir eine neue Aufgabe. Zeig die Lösung erst nach meiner Antwort." },
+    "square":   { "farbe": "Rotes Quadrat",  "name": "Das blinde Vertrauen",
+      "vorne": "Die KI klingt sicher, also übernimmst du. Aber sie erfindet auch Zitate, Studien und Zahlen, genauso selbstsicher wie richtige Antworten.",
+      "hilft": ["Wichtiges mit Skript oder Quelle abgleichen.", "Literatur selbst suchen.", "Kontrollen selbst nachrechnen."],
+      "prompt": "Wo könntest du falsch liegen? Wie kann ich das prüfen?" }
+  },
+  "situationen": [
+    { "text": "Du kommst bei einer Übungsaufgabe nicht weiter.",
+      "kontext": "Du hängst schon eine Weile an derselben Stelle und öffnest die KI.",
+      "A": ["Ich lasse mir die komplette Lösung geben und passe sie an meine Aufgabe an.", "circle"],
+      "B": ["Ich lasse mir den Lösungsweg erklären, bis er für mich logisch klingt.", "triangle"],
+      "C": ["Ich frage die KI, ob mein Ergebnis richtig ist. Sagt sie Ja, bin ich fertig.", "square"],
+      "besser": "Zeig der KI deinen eigenen Ansatz und hol dir nur einen Hinweis für den nächsten Schritt.",
+      "prompt": "Hier ist mein Ansatz. Gib mir einen Hinweis, aber nicht die Lösung.",
+      "verweis": "→ Wissen 1: Tutor", "wissen": 1 },
+    { "text": "Du musst einen langen Fachtext lesen.",
+      "kontext": "Fürs Seminar sollst du einen 30-seitigen Artikel vorbereiten.",
+      "A": ["Ich lasse mir den Text von der KI Absatz für Absatz erklären und lese mit.", "triangle"],
+      "B": ["Die KI sucht mir die wichtigsten Zitate mit Seitenzahlen heraus.", "square"],
+      "C": ["Ich lese statt des Textes die Zusammenfassung der KI. Das reicht fürs Seminar.", "circle"],
+      "besser": "Lies selbst und fass den Text in eigenen Worten zusammen. Die KI prüft. Zitate nur aus dem Original.",
+      "prompt": "Hier ist meine Zusammenfassung. Was fehlt oder ist falsch?",
+      "verweis": "→ Wissen 3: Erklär es", "wissen": 3 },
+    { "text": "Die Prüfung steht bevor.",
+      "kontext": "In einer Woche schreibst du die Klausur und willst die Zeit gut nutzen.",
+      "A": ["Ich frage die KI, welche Themen wohl drankommen, und lerne vor allem die.", "square"],
+      "B": ["Ich lasse mir Musterantworten erstellen und lerne sie auswendig.", "circle"],
+      "C": ["Ich lasse mir alle Themen noch einmal erklären und lese die Erklärungen durch.", "triangle"],
+      "besser": "Lass dich abfragen und antworte ohne Unterlagen. Wiederhole gezielt die Lücken.",
+      "prompt": "Frag mich zu [Thema] ab, eine Frage nach der anderen.",
+      "verweis": "→ Wissen 2: Abfragen", "wissen": 2 },
+    { "text": "Du hast eine Hausarbeit geschrieben.",
+      "kontext": "Der Entwurf steht, aber mit dem Text bist du noch nicht zufrieden.",
+      "A": ["Die KI schreibt eine bessere Version und erklärt mir, warum. Ich übernehme sie.", "triangle"],
+      "B": ["Ich lasse den Text von der KI umformulieren. Die Ideen sind ja trotzdem meine.", "circle"],
+      "C": ["Ich lasse die KI passende Quellen zu meinen Aussagen ergänzen.", "square"],
+      "besser": "Hol dir Feedback und überarbeite selbst. Quellen recherchierst du selbst.",
+      "prompt": "Wo ist mein Text unklar? Nenn die Stellen, aber schreib nichts um.",
+      "verweis": "→ Wissen 1: Tutor", "wissen": 1 },
+    { "text": "In der Vorlesung fällt ein neuer Fachbegriff.",
+      "kontext": "Du hast ihn nicht ganz verstanden und willst ihn bis nächste Woche können.",
+      "A": ["Ich lasse mir von der KI Karteikarten zum Begriff erstellen und lerne damit.", "circle"],
+      "B": ["Ich frage die KI nach einer Definition und übernehme sie in meine Notizen.", "square"],
+      "C": ["Ich lasse mir Beispiele zeigen, bis ich glaube, es verstanden zu haben.", "triangle"],
+      "besser": "Erklär den Begriff in eigenen Worten, lass dich korrigieren und finde ein eigenes Beispiel.",
+      "prompt": "Ich erkläre dir [Begriff]. Was stimmt nicht?",
+      "verweis": "→ Wissen 3: Erklär es", "wissen": 3 },
+    { "text": "Du hältst bald eine Präsentation.",
+      "kontext": "Nächste Woche stellst du ein Thema zehn Minuten lang im Kurs vor.",
+      "A": ["Ich übernehme die Fakten und Zahlen, die mir die KI zum Thema nennt.", "square"],
+      "B": ["Ich lasse mir das Thema erklären, bis ich der Erklärung gut folgen kann.", "triangle"],
+      "C": ["Ich lasse mir einen fertigen Sprechtext schreiben und lese ihn mehrmals durch.", "circle"],
+      "besser": "Mach die Gliederung selbst und prüf Zahlen in der Quelle. Die KI spielt das kritische Publikum.",
+      "prompt": "Stell mir 5 kritische Fragen zu meinem Vortrag.",
+      "verweis": "→ Wissen 2: Abfragen", "wissen": 2 },
+    { "text": "Du brauchst Literatur für eine Hausarbeit.",
+      "kontext": "Du hast ein Thema, aber noch keine Quellen und keinen Plan.",
+      "A": ["Ich lasse mir von der KI passende Studien und Bücher nennen.", "square"],
+      "B": ["Ich lasse mir eine Gliederung erstellen und arbeite sie Punkt für Punkt ab.", "circle"],
+      "C": ["Ich lasse mir die wichtigsten Theorien zum Thema erklären.", "triangle"],
+      "besser": "Lass dir Suchbegriffe geben und such die Quellen selbst, z. B. im Bibliothekskatalog.",
+      "prompt": "Welche Suchbegriffe passen zu meinem Thema?",
+      "verweis": "→ Wissen 4: Faktencheck", "wissen": 4 },
+    { "text": "Du verstehst eine Formel nicht.",
+      "kontext": "Im Skript steht eine Formel, mit der du gleich Aufgaben rechnen sollst.",
+      "A": ["Ich lasse mir jeden Schritt der Formel kommentieren und lese aufmerksam mit.", "triangle"],
+      "B": ["Ich rechne die Aufgabe und lasse die KI prüfen, ob mein Ergebnis stimmt.", "square"],
+      "C": ["Ich lasse mir eine gelöste Beispielaufgabe geben und übertrage den Weg.", "circle"],
+      "besser": "Lass dir das Prinzip erklären und rechne dann eine neue Aufgabe selbst.",
+      "prompt": "Gib mir eine ähnliche Aufgabe. Die Lösung erst nach meiner Antwort.",
+      "verweis": "→ Wissen 1: Tutor", "wissen": 1 },
+    { "text": "Du hast eine Vorlesung verpasst.",
+      "kontext": "Die Folien sind online, aber ohne Erklärungen schwer zu verstehen.",
+      "A": ["Ich lasse die KI aus den Folien eine Mitschrift erstellen und lege sie ab.", "circle"],
+      "B": ["Ich lasse die KI die Fachbegriffe erklären und übernehme das so.", "square"],
+      "C": ["Ich lasse mir die Folien von der KI eine nach der anderen erklären.", "triangle"],
+      "besser": "Arbeite die Folien selbst durch und notier deine Fragen. Dann gezielt nachfragen.",
+      "prompt": "Erklär mir [Y] von Folie X und prüf danach mit einer Frage, ob ich es kann.",
+      "verweis": "→ Wissen 5: Kontext", "wissen": 5 },
+    { "text": "Du willst wissen, ob du ein Thema kannst.",
+      "kontext": "Kurz vor der Prüfung willst du herausfinden, wie sicher du wirklich bist.",
+      "A": ["Ich lasse mir Übungsfragen mit Lösungen erstellen und vergleiche damit.", "square"],
+      "B": ["Ich lasse es mir noch einmal erklären und schaue, ob ich allem folgen kann.", "triangle"],
+      "C": ["Ich lasse mir eine Zusammenfassung erstellen und hake die Punkte ab.", "circle"],
+      "besser": "Löse eine neue Aufgabe ohne Unterlagen und gleich das Ergebnis mit dem Skript ab.",
+      "prompt": "Stell mir eine Transferfrage zu [Thema], die nicht im Skript steht.",
+      "verweis": "→ Wissen 2: Abfragen", "wissen": 2 }
+  ],
+  "wissen": [
+    { "titel": "Mach die KI zum Tutor", "kurz": "Tutor",
+      "vorne": "Ohne Leitplanken schnitten Schüler, die mit ChatGPT geübt hatten, später 17 % schlechter ab als ganz ohne KI. Mit einem Tutor-Prompt blieb dieser Effekt weitgehend aus.",
+      "quelle": "Bastani et al. (2025), PNAS",
+      "hinten": "Schreib das an den Anfang jedes Lern-Chats.",
+      "prompt": "Du bist mein Tutor für [Thema]. Gib mir keine Lösungen, nur Fragen und kleine Hinweise, bis ich weiterkomme.",
+      "hilft": "Übungsaufgaben, Mathe, Code" },
+    { "titel": "Lass dich abfragen", "kurz": "Abfragen",
+      "vorne": "Wer Wissen aktiv abruft, behält es deutlich länger als beim wiederholten Lesen. Dreh den Spieß um: Die KI fragt, du antwortest.",
+      "quelle": "Roediger & Karpicke (2006)",
+      "hinten": "Antworte ohne Unterlagen. Erst danach gibt es Feedback.",
+      "prompt": "Stell mir 5 Fragen zu [Thema], eine nach der anderen. Gib nach jeder Antwort Feedback.",
+      "hilft": "Prüfungen, Fakten, Vokabeln" },
+    { "titel": "Erklär du es der KI", "kurz": "Erklär es",
+      "vorne": "Wer selbst erklärt, versteht tiefer. Mach die KI zu deinem Schüler und lass dir deine Lücken zeigen.",
+      "quelle": "Chi et al. (1994); Mollick & Mollick (2023)",
+      "hinten": "Erst erklären, dann prüfen lassen. Die KI soll nicht verbessern.",
+      "prompt": "Ich erkläre dir [Begriff]. Sag mir, was fehlt oder falsch ist, aber verbessere es nicht.",
+      "hilft": "Begriffe, Theorien, Konzepte" },
+    { "titel": "Verlang einen Faktencheck", "kurz": "Faktencheck",
+      "vorne": "In einer Studie waren 18 bis 55 % der von ChatGPT genannten Quellen erfunden. Lass dir zeigen, worauf eine Antwort beruht.",
+      "quelle": "Walters & Wilder (2023), Sci. Reports",
+      "hinten": "Prüf die Liste mit Skript oder Originalquelle.",
+      "prompt": "Liste die Fakten auf, auf denen deine Antwort beruht, und markiere, wo du unsicher bist.",
+      "hilft": "Hausarbeiten, Quellen, Zahlen" },
+    { "titel": "Gib Kontext und ein Ziel", "kurz": "Kontext",
+      "vorne": "Die KI weiß nichts über dich. Ohne Kontext bekommst du allgemeine Antworten, die nicht zu deinem Wissensstand passen.",
+      "quelle": "White et al. (2023), arXiv",
+      "hinten": "Nenn Fach, Semester, was du nicht verstehst und was du können willst.",
+      "prompt": "Ich studiere [Fach] im [X.] Semester und verstehe [Y] nicht. Ziel: Ich will es selbst anwenden können.",
+      "hilft": "neue Chats, schwierige Themen" }
+  ],
+  "footer": "Konzept · Lernen trotz und mit KI · HdM Stuttgart",
+  "quellen": ["Bastani et al. (2025), PNAS 122(26)", "Chi et al. (1994), Cognitive Science 18(3)", "Mollick & Mollick (2023), SSRN", "Roediger & Karpicke (2006), Psych. Science 17(3)", "Walters & Wilder (2023), Sci. Reports 13", "White et al. (2023), arXiv:2302.11382"]
+};
+
+/* ================== Hilfen ================== */
+const KEY = "lernen-oder-abhaken-v2";
+const ORDER = ["circle", "triangle", "square"];
+const LETTERS = ["A", "B", "C"];
+const REVIEW = [];  // Situation 1,2 → Wissen 1, 3,4 → Wissen 2 …
+for (let i = 0; i < 10; i++) { REVIEW.push({ t: "s", i }); if (i % 2 === 1) REVIEW.push({ t: "w", i: (i - 1) / 2 }); }
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const quote = t => "„" + esc(t) + "“";
+const RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+const reduce = () => RM.matches;
+const G = () => window.gsap;
+if (window.gsap && window.Flip) gsap.registerPlugin(Flip);
+
+const fresh = () => ({ v: 2, phase: "start", cur: 0, ans: Array(10).fill(null), flipped: false, rev: 0 });
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 2 && Array.isArray(s.ans) && s.ans.length === 10) return Object.assign(fresh(), s); } catch (e) {}
+  return fresh();
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+const symOf = i => S.ans[i] ? DATA.situationen[i][S.ans[i]][1] : null;
+function counts(ans = S.ans) {
+  const c = { circle: 0, triangle: 0, square: 0 };
+  ans.forEach((L, i) => { if (L) c[DATA.situationen[i][L][1]]++; });
+  return c;
+}
+function habitOf(ans = S.ans) {
+  const c = counts(ans); const max = Math.max(...ORDER.map(k => c[k]));
+  return { counts: c, winners: ORDER.filter(k => c[k] === max && max > 0) };
+}
+window.LernenOderAbhaken = { habitOf, data: DATA };
+
+const SHAPE = {
+  circle: '<circle cx="12" cy="12" r="9.6" fill="#F2C230" stroke="#1d1d1d" stroke-width="1.1"/>',
+  triangle: '<path d="M12 2.8 21.8 20.6H2.2z" fill="#2F6DB5" stroke="#1d1d1d" stroke-width="1.1" stroke-linejoin="round"/>',
+  square: '<rect x="3" y="3" width="18" height="18" fill="#D33A2C" stroke="#1d1d1d" stroke-width="1.1"/>'
+};
+function sym(k, cls = "", label = "name") {
+  const s = DATA.symbole[k];
+  const a = label === "none" ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label === "farbe" ? s.farbe : s.farbe + ": " + s.name)}"`;
+  return `<svg class="sym ${cls}" viewBox="0 0 24 24" ${a} focusable="false">${SHAPE[k]}</svg>`;
+}
+const icon = n => `<i data-lucide="${n}" aria-hidden="true"></i>`;
+function icons(root = document) { try { if (window.lucide) lucide.createIcons({ root }); } catch (e) {} }
+function promptBox(t) {
+  return `<div class="prompt"><p>${quote(t)}</p><button type="button" class="copy" data-copy="${esc(t)}" aria-label="Prompt kopieren">${icon("copy")}<span>Kopieren</span></button></div>`;
+}
+
+/* ================== Karten ================== */
+function sitFront(i, choosable = false) {
+  const s = DATA.situationen[i];
+  const rows = LETTERS.map(L => choosable
+    ? `<li><button type="button" class="ans" data-answer="${L}" aria-pressed="${S.ans[i] === L}" aria-keyshortcuts="${L}"><b>${L}</b><span>${esc(s[L][0])}</span></button></li>`
+    : `<li class="ans"><b>${L}</b><span>${esc(s[L][0])}</span></li>`).join("");
+  return `<div class="pc face front k-sit"><div class="pc-head"><span>SITUATION ${pad(i + 1)}</span></div><p class="sit-q">${esc(s.text)}</p><p class="sit-ctx">${esc(s.kontext)}</p><ul class="ans-l" ${choosable ? 'role="group" aria-label="Was machst du?"' : ""}>${rows}</ul></div>`;
+}
+function sitBack(i, choice) {
+  const s = DATA.situationen[i];
+  const pairs = LETTERS.map(L => `<span class="rp${L === choice ? " me" : ""}" data-pair="${L}">${L}${sym(s[L][1])}${L === choice ? '<span class="sr-only"> (deine Wahl)</span>' : ""}</span>`).join("");
+  return `<div class="pc face back k-sit"><div class="pc-head"><span>AUFLÖSUNG</span></div><div class="reso">${pairs}</div><p class="sub">SO GEHT'S BESSER</p><p class="txt">${esc(s.besser)}</p>${promptBox(s.prompt)}<button type="button" class="ref" data-ref="${s.wissen}">${esc(s.verweis)}</button></div>`;
+}
+function symFront(k) {
+  const s = DATA.symbole[k];
+  return `<div class="pc face front k-sym"><div class="pc-head"><span>DEINE ANGEWOHNHEIT</span></div>${sym(k, "sym-big")}<p class="sym-name">${esc(s.name)}</p><p class="serif-t">${esc(s.vorne)}</p></div>`;
+}
+function symBack(k) {
+  const s = DATA.symbole[k];
+  return `<div class="pc face back k-sym"><div class="pc-head"><span>DAS HILFT</span></div><ul class="hlist">${s.hilft.map(h => `<li><span>${esc(h)}</span></li>`).join("")}</ul><p class="sub" style="margin-top:3cqw">DEIN PROMPT</p>${promptBox(s.prompt)}</div>`;
+}
+function wisFront(n) {
+  const w = DATA.wissen[n];
+  return `<div class="pc face front k-wis"><div class="pc-head"><span>WISSEN ${n + 1}</span></div><p class="w-title">${esc(w.titel)}</p><p class="serif-t">${esc(w.vorne)}</p><p class="src">${esc(w.quelle)}</p></div>`;
+}
+function wisBack(n) {
+  const w = DATA.wissen[n];
+  return `<div class="pc face back k-wis"><div class="pc-head"><span>SO NUTZT DU ES</span></div><p class="txt">${esc(w.hinten)}</p>${promptBox(w.prompt)}<p class="helps">Hilft bei: ${esc(w.hilft)}</p></div>`;
+}
+function anlFront() {
+  const a = DATA.anleitung.vorne;
+  // Die Schritte sind feste Texte; einzig das <em> aus der Vorlage wird als Markup übernommen
+  return `<div class="pc face front k-anl"><p class="anl-title">${esc(a.titel)}</p><div class="pc-head"><span>${esc(a.label)}</span></div><ol class="steps-l">${a.schritte.map(s => `<li><span>${s}</span></li>`).join("")}</ol><p class="anl-foot">${esc(a.fuss)}</p></div>`;
+}
+function anlBack(asFront = false) {
+  const a = DATA.anleitung.hinten;
+  return `<div class="pc face ${asFront ? "front" : "back"} k-anl anl-back"><p class="t">${esc(a.titel)}</p><p class="s">${esc(a.text)}</p></div>`;
+}
+/* Kartenhülle: Rückseite wird nur eingefügt, wenn sie übergeben wird */
+function card(front, back, o = {}) {
+  const inter = o.interactive && back;
+  const attrs = inter ? `tabindex="0" role="button" aria-pressed="${o.flipped ? "true" : "false"}" aria-label="${esc(o.label || "Karte umdrehen")}"` : (o.zoom != null ? `tabindex="0" role="button" data-zoom="${o.zoom}" aria-label="${esc(o.label)}"` : "");
+  return `<div class="flip ${o.cls || ""}" ${o.id ? `id="${o.id}"` : ""} data-flipped="${o.flipped ? 1 : 0}" ${inter || o.flippable ? "data-flippable" : ""} ${attrs}><div class="flip-inner">${front}${back || ""}</div></div>`;
+}
+function setFaces(flipEl) {
+  const f = flipEl.dataset.flipped === "1";
+  const fr = $(".face.front", flipEl), bk = $(".face.back", flipEl);
+  if (fr) { fr.inert = f; fr.setAttribute("aria-hidden", f ? "true" : "false"); }
+  if (bk) { bk.inert = !f; bk.setAttribute("aria-hidden", f ? "false" : "true"); }
+}
+function initFlips(root) {
+  $$(".flip", root).forEach(el => {
+    const inner = $(".flip-inner", el), deg = el.dataset.flipped === "1" ? 180 : 0;
+    if (G()) gsap.set(inner, { rotationY: deg }); else inner.style.transform = `rotateY(${deg}deg)`;
+    setFaces(el);
+  });
+}
+function setFlipped(el, f, animate = true, dur = 0.7) {
+  el.dataset.flipped = f ? "1" : "0";
+  if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", f ? "true" : "false");
+  const inner = $(".flip-inner", el), deg = f ? 180 : 0;
+  if (G()) gsap.to(inner, { rotationY: deg, duration: animate && !reduce() ? dur : 0, ease: "power2.inOut", overwrite: true });
+  else inner.style.transform = `rotateY(${deg}deg)`;
+  setFaces(el);
+}
+const toggleFlip = el => setFlipped(el, el.dataset.flipped !== "1");
+
+/* ================== Wissensleiste ================== */
+function renderRail() {
+  $("#wrList").innerHTML = DATA.wissen.map((w, n) => `<li><button type="button" class="wr-btn" data-wissen="${n + 1}" aria-label="Wissen ${n + 1}: ${esc(w.titel)} öffnen"><span class="l">WISSEN ${n + 1}</span><span class="n">${esc(w.titel)}</span><span class="k">${esc(w.kurz)}</span></button></li>`).join("");
+  icons($("#wrail"));
+}
+/* Nach jeder 2. Situation die passende Wissenskarte in der Leiste hervorheben */
+function markDue() {
+  $$(".wr-btn").forEach(b => b.classList.remove("due"));
+  if (S.phase !== "play") return;
+  const i = S.cur;
+  if (i % 2 === 1 && S.ans[i]) { const b = $(`.wr-btn[data-wissen="${(i + 1) / 2}"]`); if (b) b.classList.add("due"); }
+}
+
+/* ================== Ansichten ================== */
+function tallyHTML(show) {
+  const c = counts();
+  return `<div class="tally" id="tally">${ORDER.map(k => `<span class="ti" data-tally="${k}">${sym(k, "", "farbe")}<span class="cnt" data-cnt="${k}">${show ? c[k] : "___"}</span></span>`).join("")}</div>`;
+}
+function vStart() {
+  return `<section class="intro">
+    <div><h1 class="h1" tabindex="-1" data-focus>${esc(DATA.titel)}</h1><p class="lead">${esc(DATA.untertitel)}</p><p class="info">${esc(DATA.info)}</p></div>
+    <div class="intro-card">${card(anlFront(), anlBack(), { interactive: true, label: "Anleitung umdrehen" })}</div>
+    <div class="btn-row"><button type="button" class="btn btn-primary btn-big" data-act="start">Los geht's ${icon("arrow-right")}</button></div>
+  </section>`;
+}
+function vPlay() {
+  const i = S.cur, chosen = S.ans[i];
+  return `<div class="phase-head">
+    <div class="play-head"><h2 class="kicker" tabindex="-1" data-focus>Situation ${i + 1} von 10</h2>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="prev" ${i === 0 ? "disabled" : ""}>${icon("arrow-left")} Zurück</button>
+        <button type="button" class="btn btn-primary btn-sm" data-act="next" id="nextBtn" ${chosen ? "" : "disabled"}>Weiter ${icon("arrow-right")}</button>
+      </div></div>
+    <progress class="progress progress-primary w-full" value="${i + 1}" max="10" aria-label="Situation ${i + 1} von 10"></progress></div>
+  <div class="play">
+    <div class="play-card" id="playCard">${card(sitFront(i, true), chosen ? sitBack(i, chosen) : "", { id: "playFlip", flipped: !!chosen, flippable: true })}</div>
+    <div class="play-side">
+      <button type="button" class="flipbtn" data-act="flipplay" ${chosen ? "" : "hidden"} id="flipPlay">${icon("rotate-cw")} Umdrehen</button>
+      <p class="hint">Tasten A, B, C · Enter = weiter</p>
+    </div>
+  </div>`;
+}
+function vReveal() {
+  const cells = DATA.situationen.map((s, i) => `<div class="cell">${card(sitFront(i), S.flipped ? sitBack(i, S.ans[i]) : "", { cls: "mini", flipped: S.flipped, zoom: S.flipped ? i : null, label: `Situation ${pad(i + 1)} vergrößern` })}<span class="cap">${i + 1}</span></div>`).join("");
+  return `<div class="phase-head"><h2 class="h2" tabindex="-1" data-focus>Alle Karten umdrehen</h2></div>
+  ${tallyHTML(S.flipped)}
+  <div class="btn-row" style="margin-bottom:22px">
+    ${S.flipped ? "" : `<button type="button" class="btn btn-primary btn-big" id="flipAllBtn" data-act="flipall">${icon("refresh-cw")} Alle Karten umdrehen</button>`}
+    <button type="button" class="btn btn-primary btn-big" id="toHabit" data-act="habit" ${S.flipped ? "" : "hidden"}>Weiter ${icon("arrow-right")}</button>
+  </div>
+  <div class="grid10" id="grid10">${cells}</div>`;
+}
+function vHabit() {
+  const { winners } = habitOf();
+  const tie = winners.length > 1;
+  return `<div class="phase-head"><h2 class="h2" tabindex="-1" data-focus>Deine Angewohnheit</h2></div>
+  ${tallyHTML(true)}
+  ${tie ? `<div class="tie" role="status">${icon("info")}<span>Gleichstand: Lies beide Karten.</span></div>` : ""}
+  <div class="habit">${winners.map(k => `<div class="habit-item">${card(symFront(k), symBack(k), { interactive: true, label: `${DATA.symbole[k].name}: Karte umdrehen` })}<button type="button" class="flipbtn" data-act="flipsib">${icon("rotate-cw")} Umdrehen</button></div>`).join("")}</div>
+  <div class="btn-row" style="margin-top:28px"><button type="button" class="btn btn-primary btn-big" data-act="review">Weiter ${icon("arrow-right")}</button></div>`;
+}
+function vReview() {
+  const st = REVIEW[S.rev];
+  let left, info;
+  if (st.t === "s") {
+    const s = DATA.situationen[st.i];
+    left = card(sitFront(st.i), sitBack(st.i, S.ans[st.i]), { interactive: true, flipped: true, label: `Situation ${pad(st.i + 1)} umdrehen` });
+    info = `<p class="kicker">Situation ${st.i + 1} von 10</p><p class="situ">${esc(s.text)}</p><span class="chip">Wahl: <b>${S.ans[st.i] || "–"}</b> ${S.ans[st.i] ? sym(symOf(st.i)) : ""}</span>`;
+  } else {
+    left = card(wisFront(st.i), wisBack(st.i), { interactive: true, label: `Wissen ${st.i + 1} umdrehen` });
+    info = `<p class="kicker">Wissen ${st.i + 1} von 5</p><p class="situ">${esc(DATA.wissen[st.i].titel)}</p>`;
+  }
+  return `<div class="phase-head"><h2 class="h2" tabindex="-1" data-focus>Noch einmal durchgehen: „So geht's besser“</h2><progress class="progress progress-primary w-full" value="${S.rev + 1}" max="${REVIEW.length}" aria-label="Schritt ${S.rev + 1} von ${REVIEW.length}"></progress></div>
+  <div class="review">
+    <div class="review-card" id="revCard">${left}<button type="button" class="flipbtn" data-act="flipsib">${icon("rotate-cw")} Umdrehen</button></div>
+    <div class="review-info">${info}</div>
+    <div class="btn-row review-nav">
+      <button type="button" class="btn btn-ghost" data-act="rprev" ${S.rev === 0 ? "disabled" : ""}>${icon("arrow-left")} Zurück</button>
+      <button type="button" class="btn btn-primary" data-act="rnext">Weiter ${icon("arrow-right")}</button>
+    </div>
+  </div>`;
+}
+function vEnd() {
+  const { winners } = habitOf();
+  return `<div class="end">
+    <section class="panel" aria-labelledby="endTitle">
+      <h2 class="h2" id="endTitle" tabindex="-1" data-focus>Deine Angewohnheit</h2>
+      ${tallyHTML(true)}
+      <div class="habit-names">${winners.map(k => `<span class="chip">${sym(k)} <span>${esc(DATA.symbole[k].name)}</span></span>`).join("")}</div>
+      <div class="btn-row"><button type="button" class="btn btn-outline" data-act="restart">${icon("rotate-ccw")} Neu starten</button></div>
+    </section>
+    <div class="end-art">${card(anlBack(true))}</div>
+  </div>`;
+}
+const VIEWS = { start: vStart, play: vPlay, reveal: vReveal, habit: vHabit, review: vReview, end: vEnd };
+
+function render(focus = false) {
+  if (!VIEWS[S.phase]) S.phase = "start";
+  document.body.dataset.phase = S.phase;
+  const stage = $("#stage");
+  stage.innerHTML = VIEWS[S.phase]();
+  initFlips(stage);
+  icons(stage);
+  markDue();
+  if (focus) { const f = $("[data-focus]", stage); if (f) f.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: reduce() ? "auto" : "smooth" }); }
+}
+function go(phase) { S.phase = phase; save(); render(true); }
+
+/* ================== Phase 1: wählen, Karte dreht sich sofort um ================== */
+let busy = false;
+function slide(dir, then) {
+  const el = $("#playCard");
+  if (!G() || reduce() || !el) { then(); render(true); return; }
+  busy = true;
+  gsap.to(el, { x: -40 * dir, opacity: 0, duration: 0.22, ease: "power1.in", onComplete() {
+    then(); render(true);
+    gsap.from("#playCard", { x: 70 * dir, opacity: 0, rotation: 2 * dir, duration: 0.45, ease: "power3.out", onComplete() { busy = false; } });
+  } });
+}
+function choose(L) {
+  if (S.phase !== "play" || busy) return;
+  const fl = $("#playFlip");
+  if (!fl || fl.dataset.flipped === "1") return;   // nur von der Vorderseite aus wählen
+  const i = S.cur;
+  S.ans[i] = L; save();
+  $$("#playFlip [data-answer]").forEach(b => b.setAttribute("aria-pressed", b.dataset.answer === L ? "true" : "false"));
+  const inner = $(".flip-inner", fl), old = $(".face.back", inner);
+  if (old) old.remove();
+  inner.insertAdjacentHTML("beforeend", sitBack(i, L));
+  setFaces(fl); icons(fl);
+  setTimeout(() => {
+    setFlipped(fl, true, true, 0.75);
+    $("#nextBtn").disabled = false;
+    $("#flipPlay").hidden = false;
+    markDue();
+    if (!reduce() && G()) gsap.from("#playFlip .rp.me", { scale: 0.6, duration: 0.5, delay: 0.7, ease: "back.out(2)" });
+  }, reduce() ? 0 : 200);
+}
+function next() {
+  if (S.phase !== "play" || !S.ans[S.cur] || busy) return;
+  if (S.cur === 9) { go("reveal"); return; }
+  slide(1, () => { S.cur++; save(); });
+}
+function prev() { if (S.phase === "play" && S.cur > 0 && !busy) slide(-1, () => { S.cur--; save(); }); }
+
+/* ================== Phase 2: Gesamtauflösung ================== */
+function fly(cardEl, i, landed) {
+  const k = symOf(i);
+  const src = $(".rp.me .sym", cardEl), dst = $(`#tally [data-tally="${k}"] .sym`);
+  if (!src || !dst || !G()) { landed(k); return; }
+  const el = document.createElement("div");
+  el.className = "flyer"; el.innerHTML = sym(k, "", "none");
+  document.body.appendChild(el);
+  const done = () => { el.remove(); landed(k); };
+  try {
+    if (window.Flip) {
+      Flip.fit(el, src, { scale: true });
+      Flip.fit(el, dst, { scale: true, duration: 0.8, ease: "power2.inOut", onComplete: done });
+    } else {
+      const a = src.getBoundingClientRect(), b = dst.getBoundingClientRect();
+      gsap.fromTo(el, { x: a.left, y: a.top, width: a.width, height: a.height }, { x: b.left, y: b.top, width: b.width, height: b.height, duration: 0.8, ease: "power2.inOut", onComplete: done });
+    }
+  } catch (e) { done(); }
+}
+function flipAll() {
+  if (S.phase !== "reveal" || S.flipped || busy) return;
+  busy = true;
+  S.flipped = true; save();
+  const btn = $("#flipAllBtn"); if (btn) btn.remove();
+  const cards = $$("#grid10 .flip");
+  cards.forEach((c, i) => { $(".flip-inner", c).insertAdjacentHTML("beforeend", sitBack(i, S.ans[i])); });
+  initFlips($("#grid10"));
+  const n = { circle: 0, triangle: 0, square: 0 };
+  ORDER.forEach(k => { $(`#tally [data-cnt="${k}"]`).textContent = "0"; });
+  const landed = k => {
+    n[k]++;
+    const t = $(`#tally [data-tally="${k}"]`);
+    if (t) { $(".cnt", t).textContent = n[k]; t.classList.remove("bump"); void t.offsetWidth; t.classList.add("bump"); }
+  };
+  const finish = () => { busy = false; render(false); const b = $("#toHabit"); if (b) b.focus({ preventScroll: true }); };
+  if (!G() || reduce()) { cards.forEach((c, i) => { setFlipped(c, true, false); landed(symOf(i)); }); finish(); return; }
+  const tl = gsap.timeline({ onComplete: finish });
+  const gap = 0.22, d = 0.7;
+  cards.forEach((c, i) => {
+    tl.call(() => setFlipped(c, true, true, d), null, i * gap);
+    tl.call(() => fly(c, i, landed), null, i * gap + d);
+  });
+  tl.to({}, { duration: 1.2 }, (cards.length - 1) * gap + d);
+}
+
+/* ================== Phase 4 ================== */
+function revGo(d) {
+  const n = S.rev + d;
+  if (n < 0) return;
+  if (n >= REVIEW.length) { go("end"); return; }
+  S.rev = n; save();
+  render(true);
+  if (G() && !reduce()) gsap.from("#revCard", { x: 50 * d, opacity: 0, duration: 0.4, ease: "power3.out" });
+}
+
+/* ================== Modal, Kopieren, Toast ================== */
+function openModal(html) {
+  const body = $("#dlgBody"); body.innerHTML = `<div class="modal-card">${html}</div>`;
+  initFlips(body); icons(body);
+  const d = $("#dlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  const f = $(".flip", body); if (f) f.focus();
+}
+function openWissen(n) {
+  $$(`.wr-btn[data-wissen="${n}"]`).forEach(b => b.classList.remove("due"));
+  openModal(card(wisFront(n - 1), wisBack(n - 1), { interactive: true, label: `Wissen ${n} umdrehen` }) + `<button type="button" class="flipbtn" data-act="flipsib">${icon("rotate-cw")} Umdrehen</button>`);
+}
+function toast(msg) {
+  const t = $("#toast"); t.innerHTML = `<div class="alert">${esc(msg)}</div>`;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ""; }, 3200);
+}
+async function copy(btn) {
+  const text = btn.dataset.copy;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    try { const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch (e2) {}
+  }
+  if (!ok) { toast("Kopieren nicht möglich – bitte Text markieren."); return; }
+  btn.classList.add("ok"); btn.innerHTML = `${icon("check")}<span>Kopiert</span>`; icons(btn);
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = `${icon("copy")}<span>Kopieren</span>`; icons(btn); }, 1600);
+}
+
+/* ================== Ereignisse ================== */
+const ACTS = {
+  start: () => { S.cur = 0; go("play"); },
+  next, prev,
+  flipplay: () => { const f = $("#playFlip"); if (f && S.ans[S.cur]) toggleFlip(f); },
+  flipall: flipAll,
+  habit: () => go("habit"),
+  review: () => { S.rev = 0; go("review"); },
+  rnext: () => revGo(1), rprev: () => revGo(-1),
+  flipsib: b => { const f = $(".flip[data-flippable]", b.parentElement); if (f) toggleFlip(f); },
+  restart: () => { const d = $("#confirmDlg"); if (d.showModal) d.showModal(); else ACTS["restart-yes"](); },
+  "restart-yes": () => { const d = $("#confirmDlg"); if (d.open) d.close(); S = fresh(); save(); render(true); }
+};
+document.addEventListener("click", e => {
+  const t = e.target;
+  const c = t.closest("[data-copy]"); if (c) { e.stopPropagation(); copy(c); return; }
+  const r = t.closest("[data-ref]"); if (r) { e.stopPropagation(); if (!r.closest(".mini")) openWissen(+r.dataset.ref); return; }
+  const w = t.closest("[data-wissen]"); if (w) { openWissen(+w.dataset.wissen); return; }
+  const a = t.closest("[data-answer]"); if (a) { choose(a.dataset.answer); return; }
+  const z = t.closest("[data-zoom]"); if (z) { const i = +z.dataset.zoom; openModal(card(sitFront(i), sitBack(i, S.ans[i]), { interactive: true, flipped: true, label: `Situation ${pad(i + 1)} umdrehen` }) + `<button type="button" class="flipbtn" data-act="flipsib">${icon("rotate-cw")} Umdrehen</button>`); return; }
+  const b = t.closest("[data-act]"); if (b && !b.disabled) { const f = ACTS[b.dataset.act]; if (f) f(b); return; }
+  const fl = t.closest(".flip[role=button][data-flippable]"); if (fl) { toggleFlip(fl); return; }
+});
+document.addEventListener("keydown", e => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target;
+  if (t.closest && t.closest("textarea, input, select, [contenteditable]")) return;
+  const fl = t.closest && t.closest(".flip[role=button]");
+  if (fl && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (fl.dataset.zoom != null) fl.click(); else toggleFlip(fl); return; }
+  if ($("#dlg").open || $("#confirmDlg").open) return;
+  if (t.closest && t.closest("button, a, summary") && (e.key === "Enter" || e.key === " ")) return;
+  const k = e.key.toLowerCase();
+  if (S.phase === "play" && ["a", "b", "c"].includes(k)) { e.preventDefault(); choose(k.toUpperCase()); return; }
+  if (e.key === "ArrowLeft") { if (S.phase === "play") prev(); else if (S.phase === "review") revGo(-1); return; }
+  if (e.key === "ArrowRight") { if (S.phase === "play") next(); else if (S.phase === "review") revGo(1); return; }
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  if (S.phase === "start") ACTS.start();
+  else if (S.phase === "play") next();
+  else if (S.phase === "reveal") { if (!S.flipped) flipAll(); else if (!busy) go("habit"); }
+  else if (S.phase === "habit") ACTS.review();
+  else if (S.phase === "review") revGo(1);
+});
+
+/* ================== Start ================== */
+$("#sources").textContent = DATA.quellen.join(" · ");
+renderRail();
+render(false);
+icons();
+}
+</script>
+</body>
+</html>
